@@ -1,0 +1,46 @@
+[gd_scene load_steps=3 format=3 uid="uid://start"]
+[ext_resource type="Script" path="res://scripts/StartScreen.gd" id=1]
+
+[node name="StartScreen" type="Control"]
+script = ExtResource(1)
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = null
+
+[node name="Top" type="MarginContainer" parent="."]
+anchor_top = 0.0
+anchor_left = 0.0
+anchor_right = 1.0
+anchor_bottom = 0.15
+rect_min_size = Vector2(0, 80)
+
+[node name="HighScoreLabel" type="Label" parent="Top"]
+text = "High Score: 0"
+align = "center"
+valign = "center"
+theme = null
+
+[node name="Center" type="CenterContainer" parent="."]
+anchor_top = 0.15
+anchor_bottom = 0.9
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Center"]
+custom_constants/separation = 12.0
+
+[node name="Title" type="Label" parent="Center/VBoxContainer"]
+text = "DROP ZONE"
+theme = null
+custom_colors/font_color = Color(1,1,1)
+rect_min_size = Vector2(400, 64)
+
+[node name="NameInput" type="LineEdit" parent="Center/VBoxContainer"]
+placeholder_text = "Enter name..."
+
+[node name="StartButton" type="Button" parent="Center/VBoxContainer"]
+text = "Start"
+
+[node name="CloseButton" type="Button" parent="Center/VBoxContainer"]
+text = "Close"
+
+[node name="Leaderboard" type="VBoxContainer" parent="Center/VBoxContainer"]
+visible = true

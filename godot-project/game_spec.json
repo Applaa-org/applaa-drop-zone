@@ -1,0 +1,33 @@
+{
+  "game": {
+    "name": "DROP ZONE",
+    "type": "2D",
+    "genre": "arcade | survival",
+    "description": "Arcade survival: dodge falling objects. Move left/right to survive. Speed increases over time."
+  },
+  "settings": {
+    "window": {"width": 800, "height": 600},
+    "physics": {"gravity": 980}
+  },
+  "player": {
+    "name": "Player",
+    "health": 1,
+    "speed": 420,
+    "abilities": ["move_left_right", "mobile_drag"]
+  },
+  "entities": {
+    "falling_objects": [
+      {"name": "Meteor", "value": 0}
+    ],
+    "collectibles": []
+  },
+  "levels": [
+    {"name": "Endless Fall", "background": "dark_sky", "obstacles": ["meteors"]}
+  ],
+  "logic": {
+    "winCondition": "survive_time",
+    "winTimeSeconds": 60,
+    "loseCondition": "player_hit",
+    "scoring": {"scoreType": "survival_time"}
+  }
+}

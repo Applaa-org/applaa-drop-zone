@@ -1,0 +1,19 @@
+[gd_scene load_steps=3 format=3 uid="uid://falling"]
+[ext_resource type="Script" path="res://scripts/FallingObject.gd" id=1]
+
+[node name="FallingObject" type="Area2D"]
+script = ExtResource(1)
+position = Vector2(0, -20)
+collision_layer = 2
+collision_mask = 1
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = null
+modulate = Color(1, 0.6, 0.1) # bright orange by default
+scale = Vector2(1, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_1")
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_1"]
+radius = 18.0

@@ -1,0 +1,45 @@
+[gd_scene load_steps=5 format=3 uid="uid://main"]
+[ext_resource type="Script" path="res://scripts/Main.gd" id=1]
+[ext_resource type="PackedScene" path="res://scenes/FallingObject.tscn" id=2]
+[ext_resource type="PackedScene" path="res://scenes/Player.tscn" id=3]
+
+[node name="Main" type="Node2D"]
+script = ExtResource(1)
+position = Vector2(0, 0)
+
+[node name="Background" type="ColorRect" parent="."]
+color = Color(0.06, 0.06, 0.08) # dark background
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Player" parent="." instance=ExtResource(3)]
+position = Vector2(400, 520)
+
+[node name="SpawnTimer" type="Timer" parent="."]
+one_shot = false
+autostart = false
+
+[node name="DifficultyTimer" type="Timer" parent="."]
+one_shot = false
+wait_time = 5.0
+autostart = false
+
+[node name="SurvivalTimer" type="Timer" parent="."]
+one_shot = false
+wait_time = 1.0
+autostart = false
+
+[node name="HUD" type="CanvasLayer" parent="."]
+layer = 1
+
+[node name="ScoreLabel" type="Label" parent="HUD"]
+text = "Time: 0s"
+rect_position = Vector2(12, 8)
+
+[node name="BestLabel" type="Label" parent="HUD"]
+text = "Best: 0"
+rect_position = Vector2(12, 28)
+
+[node name="PlayerNameLabel" type="Label" parent="HUD"]
+text = "Player: "
+rect_position = Vector2(12, 48)

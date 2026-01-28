@@ -8,37 +8,38 @@
     #game { width:800px; height:600px; background:#0b0b0d; position:relative; overflow:hidden; border:4px solid #111; }
     .player { width:64px; height:24px; background:linear-gradient(90deg,#3af,#06f); position:absolute; bottom:20px; left:368px; border-radius:6px; }
     .obj { width:32px; height:32px; border-radius:50%; position:absolute; background:tomato; box-shadow:0 0 12px rgba(255,120,60,.9); }
-    #hud { position:absolute; left:8px; top:8px; font-size:18px; }
+    #hud { position:absolute; left:8px; top:8px; font-size:18px; line-height:1.2; }
     #controls { position:absolute; right:8px; top:8px; font-size:14px; color:#ccc; }
     #startOverlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.6); flex-direction:column; gap:12px; }
-    button { padding:10px 16px; font-size:16px; border-radius:6px; border:none; cursor:pointer; }
+    button { padding:10px 16px; font-size:16px; border-radius:6px; border:none; cursor:pointer; background:#222; color:#fff; }
+    input { background:#111; color:#fff; border:1px solid #333; }
   </style>
 </head>
 <body>
-  <div id="game">
-    <div id="hud">
+  <div id="game" role="application" aria-label="Drop Zone preview">
+    <div id="hud" aria-hidden="false">
       <div id="highScoreDisplay">High Score: 0</div>
       <div id="currentScore">Time: 0s</div>
       <div id="playerNameDisplay">Player: </div>
     </div>
-    <div id="controls">Mobile: drag | Keyboard: A/D or ← →</div>
+    <div id="controls" aria-hidden="true">Mobile: drag | Keyboard: A/D or ← →</div>
 
-    <div id="player" class="player"></div>
+    <div id="player" class="player" tabindex="0" aria-label="Player"></div>
 
-    <div id="startOverlay">
-      <h1>DROP ZONE</h1>
+    <div id="startOverlay" role="dialog" aria-modal="true">
+      <h1 id="overlayTitle">DROP ZONE</h1>
       <input id="playerNameInput" placeholder="Your name" style="padding:8px;font-size:16px;border-radius:6px;border:1px solid #333;">
       <div>
         <button id="startBtn">Start</button>
         <button id="closeBtn">Close</button>
         <button id="shareBtn">Share</button>
       </div>
-      <div id="leaderboard" style="margin-top:8px; color:#ddd;"></div>
+      <div id="leaderboard" style="margin-top:8px; color:#ddd; max-width:420px; text-align:center;"></div>
     </div>
   </div>
 
   <script>
-    // Simplified preview: core gameplay
+    // Clean, working simplified preview
     const game = document.getElementById('game');
     const player = document.getElementById('player');
     const startOverlay = document.getElementById('startOverlay');
@@ -46,8 +47,9 @@
     const highScoreDisplay = document.getElementById('highScoreDisplay');
     const currentScore = document.getElementById('currentScore');
     const leaderboard = document.getElementById('leaderboard');
+    const overlayTitle = document.getElementById('overlayTitle');
 
-    // Mandatory init: show high score 0 immediately
+    // Immediate high score visible (MANDATORY)
     highScoreDisplay.textContent = 'High Score: 0';
     highScoreDisplay.style.display = 'block';
 
@@ -60,12 +62,21 @@
     let loopTimerId = null;
     let objects = [];
     let highScore = 0;
-    const GAME_ID = 'drop_zone'; // should match Godot gameId
+    const GAME_ID = 'drop_zone';
 
-    // Request game data from parent (Applaa)
-    window.parent.postMessage({ type: 'applaa-game-load-data', gameId: GAME_ID }, '*');
+    // Player position/controls
+    let playerX = 368;
+    const playerSpeed = 24; // pixels per key press move
+    let dragging = false;
+    let dragOffsetX = 0;
 
-    // Listen for parent messages
+    // Request stored data from parent (Applaa)
+    try {
+      window.parent.postMessage({ type: 'applaa-game-load-data', gameId: GAME_ID }, '*');
+    } catch (e) {
+      // not embedded; ignore
+    }
+
     window.addEventListener('message', (ev) => {
       if (!ev.data) return;
       if (ev.data.type === 'applaa-game-data-loaded') {
@@ -74,153 +85,11 @@
         const lastName = data.lastPlayerName || '';
         highScoreDisplay.textContent = 'High Score: ' + highScore;
         if (lastName) playerNameInput.value = lastName;
-        // Display top scores if available
-        const scores = data.scores || [];
-        if (scores.length > 0) {
-          leaderboard.innerHTML = '<b>Top Scores</b><br>' + scores.slice(0,5).map(s => `${s.playerName}: ${s.score}`).join('<br>');
-        }
-      } else if (ev.data.type === 'applaa-game-score-saved') {
-        // optionally update local leaderboard
-        // ev.data.data may contain updated highScore and scores
-        const d = ev.data.data || {};
-        if (d.highScore !== undefined) {
-          highScore = d.highScore;
-          highScoreDisplay.textContent = 'High Score: ' + highScore;
-        }
-      }
-    });
-
-    function spawnObject() {
-      const el = document.createElement('div');
-      el.className = 'obj';
-      el.style.left = Math.random() * (game.clientWidth - 40) + 'px';
-      el.style.top = '-40px';
-      const speed = fallSpeedBase + Math.random() * 2.5;
-      el.dataset.speed = speed;
-      game.appendChild(el);
-      objects.push(el);
-    }
-
-    function gameLoop() {
-      // Move objects
-      for (let i = objects.length - 1; i >= 0; i--) {
-        const o = objects[i];
-        o.style.top = (parseFloat(o.style.top) + parseFloat(o.dataset.speed)) + 'px';
-        if (parseFloat(o.style.top) > game.clientHeight + 50) {
-          o.remove();
-          objects.splice(i,1);
-        } else {
-          // collision check with player
-          const pr = player.getBoundingClientRect();
-          const or = o.getBoundingClientRect();
-          if (!(pr.right < or.left || pr.left > or.right || pr.bottom < or.top || pr.top > or.bottom)) {
-            // hit
-            stopGame(false);
-            return;
-          }
-        }
-      }
-      // Update elapsed
-      elapsed += 1/60;
-      currentScore.textContent = 'Time: ' + Math.floor(elapsed) + 's';
-      // Increase difficulty gradually
-      if (elapsed % 5 < 1/60) { // approx each 5 seconds
-        fallSpeedBase += 0.4;
-        spawnInterval = Math.max<applaa-write path="godot-web-export/index.html" description="Simplified HTML5 preview demonstrating core gameplay and Applaa storage messages">
-<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>DROP ZONE — Preview</title>
-  <style>
-    body { margin:0; background:#0b0b0d; color:#fff; font-family: Arial, sans-serif; display:flex; align-items:center; justify-content:center; height:100vh; }
-    #game { width:800px; height:600px; background:#0b0b0d; position:relative; overflow:hidden; border:4px solid #111; }
-    .player { width:64px; height:24px; background:linear-gradient(90deg,#3af,#06f); position:absolute; bottom:20px; left:368px; border-radius:6px; }
-    .obj { width:32px; height:32px; border-radius:50%; position:absolute; background:tomato; box-shadow:0 0 12px rgba(255,120,60,.9); }
-    #hud { position:absolute; left:8px; top:8px; font-size:18px; }
-    #controls { position:absolute; right:8px; top:8px; font-size:14px; color:#ccc; }
-    #startOverlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.6); flex-direction:column; gap:12px; }
-    button { padding:10px 16px; font-size:16px; border-radius:6px; border:none; cursor:pointer; }
-  </style>
-</head>
-<body>
-  <div id="game">
-    <div id="hud">
-      <div id="highScoreDisplay">High Score: 0</div>
-      <div id="currentScore">Time: 0s</div>
-      <div id="playerNameDisplay">Player: </div>
-    </div>
-    <div id="controls">Mobile: drag | Keyboard: A/D or ← →</div>
-
-    <div id="player" class="player"></div>
-
-    <div id="startOverlay">
-      <h1>DROP ZONE</h1>
-      <input id="playerNameInput" placeholder="Your name" style="padding:8px;font-size:16px;border-radius:6px;border:1px solid #333;">
-      <div>
-        <button id="startBtn">Start</button>
-        <button id="closeBtn">Close</button>
-        <button id="shareBtn">Share</button>
-      </div>
-      <div id="leaderboard" style="margin-top:8px; color:#ddd;"></div>
-    </div>
-  </div>
-
-  <script>
-    // Simplified preview: core gameplay
-    const game = document.getElementById('game');
-    const player = document.getElementById('player');
-    const startOverlay = document.getElementById('startOverlay');
-    const playerNameInput = document.getElementById('playerNameInput');
-    const highScoreDisplay = document.getElementById('highScoreDisplay');
-    const currentScore = document.getElementById('currentScore');
-    const leaderboard = document.getElementById('leaderboard');
-
-    // Mandatory init: show high score 0 immediately
-    highScoreDisplay.textContent = 'High Score: 0';
-    highScoreDisplay.style.display = 'block';
-
-    // Game state
-    let running = false;
-    let elapsed = 0;
-    let spawnInterval = 1000;
-    let fallSpeedBase = 2.4;
-    let spawnTimerId = null;
-    let loopTimerId = null;
-    let objects = [];
-    let highScore = 0;
-    const GAME_ID = 'drop_zone'; // should match Godot gameId
-
-    // Player horizontal position (relative to game div)
-    let playerX = 368;
-    const playerSpeed = 8;
-
-    // Drag support
-    let dragging = false;
-    let dragOffsetX = 0;
-
-    // Request game data from parent (Applaa)
-    window.parent.postMessage({ type: 'applaa-game-load-data', gameId: GAME_ID }, '*');
-
-    // Listen for parent messages
-    window.addEventListener('message', (ev) => {
-      if (!ev.data) return;
-      if (ev.data.type === 'applaa-game-data-loaded') {
-        const data = ev.data.data || {};
-        highScore = data.highScore || 0;
-        const lastName = data.lastPlayerName || '';
-        highScoreDisplay.textContent = 'High Score: ' + highScore;
-        if (lastName) {
-          playerNameInput.value = lastName;
-          playerNameDisplay.textContent = 'Player: ' + lastName;
-        }
-        // Display top scores if available
         const scores = data.scores || [];
         if (scores.length > 0) {
           leaderboard.innerHTML = '<b>Top Scores</b><br>' + scores.slice(0,5).map(s => `${s.playerName}: ${s.score}s`).join('<br>');
         }
       } else if (ev.data.type === 'applaa-game-score-saved') {
-        // optionally update local leaderboard
         const d = ev.data.data || {};
         if (d.highScore !== undefined) {
           highScore = d.highScore;
@@ -241,7 +110,6 @@
     }
 
     function gameLoop() {
-      // Move objects
       for (let i = objects.length - 1; i >= 0; i--) {
         const o = objects[i];
         o.style.top = (parseFloat(o.style.top) + parseFloat(o.dataset.speed)) + 'px';
@@ -249,24 +117,27 @@
           o.remove();
           objects.splice(i,1);
         } else {
-          // collision check with player
           const pr = player.getBoundingClientRect();
           const or = o.getBoundingClientRect();
           if (!(pr.right < or.left || pr.left > or.right || pr.bottom < or.top || pr.top > or.bottom)) {
-            // hit
             stopGame(false);
             return;
           }
         }
       }
-      // Update elapsed
+      // Increase elapsed time
       elapsed += 1/60;
       currentScore.textContent = 'Time: ' + Math.floor(elapsed) + 's';
-      // Increase difficulty gradually
-      if (Math.floor(elapsed) % 5 === 0 && elapsed - Math.floor(elapsed) < 1/60) {
-        fallSpeedBase += 0.4;
-        spawnInterval = Math.max(300, spawnInterval - 40);
-        resetSpawnTimer();
+
+      // difficulty ramp every ~5 seconds
+      if (Math.floor(elapsed) > 0 && Math.floor(elapsed) % 5 === 0) {
+        // ensure we only bump once per 5s block
+        if (!game.dataset.bumped || Number(game.dataset.bumped) !== Math.floor(elapsed)) {
+          fallSpeedBase += 0.4;
+          spawnInterval = Math.max(300, spawnInterval - 40);
+          resetSpawnTimer();
+          game.dataset.bumped = Math.floor(elapsed);
+        }
       }
     }
 
@@ -276,6 +147,7 @@
     }
 
     function startGame() {
+      // initialize values
       elapsed = 0;
       fallSpeedBase = 2.4;
       spawnInterval = 1000;
@@ -287,7 +159,7 @@
       loopTimerId = setInterval(gameLoop, 1000/60);
       playerX = 368;
       player.style.left = playerX + 'px';
-      playerNameDisplay.textContent = 'Player: ' + (playerNameInput.value.trim() || 'Player');
+      document.getElementById('playerNameDisplay').textContent = 'Player: ' + (playerNameInput.value.trim() || 'Player');
     }
 
     function stopGame(victory) {
@@ -295,26 +167,27 @@
       if (spawnTimerId) clearInterval(spawnTimerId);
       if (loopTimerId) clearInterval(loopTimerId);
       const finalTime = Math.floor(elapsed);
-      // Save to parent storage
-      window.parent.postMessage({
-        type: 'applaa-game-save-score',
-        gameId: GAME_ID,
-        playerName: playerNameInput.value.trim() || 'Player',
-        score: finalTime
-      }, '*');
-
-      // Show game over or victory message
+      // save to parent storage
+      try {
+        window.parent.postMessage({
+          type: 'applaa-game-save-score',
+          gameId: GAME_ID,
+          playerName: playerNameInput.value.trim() || 'Player',
+          score: finalTime
+        }, '*');
+      } catch(e) {}
+      // show overlay and result
       startOverlay.style.display = 'flex';
-      if (victory) {
-        startOverlay.querySelector('h1').textContent = '🎉 You Survived!';
-      } else {
-        startOverlay.querySelector('h1').textContent = '💥 You Were Hit!';
-      }
-      // Update leaderboard display to include final
+      overlayTitle.textContent = victory ? '🎉 You Survived!' : '💥 You Were Hit!';
       leaderboard.innerHTML = `<b>Final Time: ${finalTime}s</b><br>` + leaderboard.innerHTML;
+      // update highscore locally if beaten (instant feedback)
+      if (finalTime > highScore) {
+        highScore = finalTime;
+        highScoreDisplay.textContent = 'High Score: ' + highScore;
+      }
     }
 
-    // Controls: keyboard
+    // Keyboard controls
     window.addEventListener('keydown', (e) => {
       if (!running) return;
       if (e.key === 'a' || e.key === 'ArrowLeft') {
@@ -323,42 +196,54 @@
       } else if (e.key === 'd' || e.key === 'ArrowRight') {
         playerX = Math.min(game.clientWidth - player.clientWidth, playerX + playerSpeed);
         player.style.left = playerX + 'px';
+      } else if (e.key === 'Escape') {
+        // stop game and return to overlay
+        stopGame(false);
       }
     });
 
-    // Controls: drag support
+    // Pointer drag on player
     player.addEventListener('pointerdown', (e) => {
       if (!running) return;
       dragging = true;
-      dragOffsetX = e.clientX - playerX;
+      dragOffsetX = e.clientX - player.getBoundingClientRect().left;
+      player.setPointerCapture(e.pointerId);
       e.preventDefault();
     });
-    window.addEventListener('pointerup', (e) => { dragging = false; });
+    window.addEventListener('pointerup', (e) => {
+      dragging = false;
+    });
     window.addEventListener('pointermove', (e) => {
       if (!running || !dragging) return;
-      let newX = e.clientX - dragOffsetX;
+      let rect = game.getBoundingClientRect();
+      let newX = e.clientX - rect.left - dragOffsetX;
       newX = Math.max(0, Math.min(game.clientWidth - player.clientWidth, newX));
       playerX = newX;
       player.style.left = playerX + 'px';
     });
 
-    // Start button
-    document.getElementById('startBtn').addEventListener('click', () => {
-      startGame();
-    });
+    // Start/Close/Share button wiring (defensive: check existence)
+    const startBtn = document.getElementById('startBtn');
+    const closeBtn = document.getElementById('closeBtn');
+    const shareBtn = document.getElementById('shareBtn');
 
-    // Close button
-    document.getElementById('closeBtn').addEventListener('click', () => {
-      window.parent.postMessage({ type: 'applaa-game-exit' }, '*');
+    if (startBtn) startBtn.addEventListener('click', () => startGame());
+    if (closeBtn) closeBtn.addEventListener('click', () => {
+      try { window.parent.postMessage({ type: 'applaa-game-exit' }, '*'); } catch(e) {}
     });
-
-    // Share button
-    document.getElementById('shareBtn').addEventListener('click', () => {
+    if (shareBtn) shareBtn.addEventListener('click', () => {
       const shareText = `I survived ${Math.floor(elapsed)} seconds in DROP ZONE! Can you beat me?`;
       if (navigator.share) {
         navigator.share({ title: 'DROP ZONE', text: shareText, url: window.location.href }).catch(console.error);
       } else {
         alert(shareText);
+      }
+    });
+
+    // Accessibility: allow Enter to start
+    playerNameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        startGame();
       }
     });
   </script>
